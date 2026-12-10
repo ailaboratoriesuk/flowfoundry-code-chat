@@ -32,12 +32,13 @@ async function make(context, c, its) {
   const vscode = require("vscode"), { json, note, again } = its, H = { Authorization: `Bearer ${c.token}` }, at = `${c.origin}/x/${c.slug}/projects`;
   const name = ((await vscode.window.showInputBox({ title: "New project", prompt: "Its name. You find it on FlowFoundry under Custom apps.", placeHolder: "My shop", validateInput: (v) => (v.trim().length > 80 ? "80 letters at the most" : "") })) || "").trim();
   if (!name) return;
+  const shut = new vscode.CancellationTokenSource();
   const from = vscode.window.showQuickPick((async () => {
-    const r = await json(`${at}/templates`, { headers: H });
-    if (!r.ok) { if (!(await again(r.body))) note(`The templates could not be read: ${words(r)}`); return []; }
+    const r = await json(`${at}/templates`, { headers: H }).catch((e) => ({ ok: false, body: { error: e.message } }));
+    if (!r.ok) { if (!(await again(r.body))) note(`The templates could not be read: ${words(r)}`); shut.cancel(); return []; }
     const head = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator }), one = (t) => ({ label: t.name, description: t.for, key: t.key }), kinds = [...new Set(r.body.templates.map((t) => t.kind))];
     return kinds.flatMap((k, i) => [head(k), ...r.body.templates.filter((t) => t.kind === k).map(one), ...(i === 0 && r.body.sets.length ? [head("Pages and backend, wired together"), ...r.body.sets.map(one)] : [])]);
-  })(), { title: `New project: ${name}`, placeHolder: "What is it made from?", matchOnDescription: true, ignoreFocusOut: true });
+  })(), { title: `New project: ${name}`, placeHolder: "What is it made from?", matchOnDescription: true, ignoreFocusOut: true }, shut.token);
   const t = await from;
   if (!t || !t.key) return;
   const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${name}…` }, () => json(`${at}/new`, { method: "POST", headers: H, body: JSON.stringify({ name, made: t.key }) }));
@@ -49,18 +50,20 @@ async function open(context, c, its) {
   const { json, note, again } = its;
   const vscode = require("vscode");
   const H = { Authorization: `Bearer ${c.token}` }, at = `${c.origin}/x/${c.slug}/projects`;
+  const shut = new vscode.CancellationTokenSource();
   const got = vscode.window.showQuickPick((async () => {
-    const r = await json(at, { headers: H });
+    const r = await json(at, { headers: H }).catch(() => ({ ok: false, body: {} }));
     if (!r.ok) {
       let said = r.body;
       try { if (typeof said.error === "string") said = JSON.parse(said.error); } catch {  }
       if (!(await again(said))) note("Your projects could not be read just now. Try again in a moment.");
+      shut.cancel();
       return [];
     }
     if ((r.body.silent || []).length) note(`Your ${r.body.silent.join(" and ")} could not be read just now, so they are not in the list.`);
     return (r.body.projects || []).sort((x, y) => Object.keys(KINDS).indexOf(x.kind) - Object.keys(KINDS).indexOf(y.kind) || x.name.localeCompare(y.name))
       .map((p) => ({ label: `${(KINDS[p.kind] || ["$(repo)"])[0]} ${p.name}`, description: [(KINDS[p.kind] || ["", p.kind])[1], p.device].filter(Boolean).join(", on "), p }));
-  })(), { title: "Your projects on FlowFoundry", placeHolder: "Which one do you open?", matchOnDescription: true });
+  })(), { title: "Your projects on FlowFoundry", placeHolder: "Which one do you open?", matchOnDescription: true }, shut.token);
   const p = ((await got) || {}).p;
   if (p) await enter(context, c, its, p);
 }

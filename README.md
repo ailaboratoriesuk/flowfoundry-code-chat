@@ -14,7 +14,7 @@ Your own **Coder** from [FlowFoundry](https://flowfoundry.ai), in a chat panel b
 ## Getting started
 
 1. Open the **FlowFoundry** panel in the secondary side bar, on the right. If it is closed, run **FlowFoundry: Focus on Coder View** from the Command Palette.
-2. The address at the top is the platform you sign in at. If yours is another, press it and pick yours, or type its address.
+2. The address at the top is the FlowFoundry you sign in at. If yours is another, press it and pick yours, or type its address.
 3. Press **Connect**. Your browser opens your FlowFoundry page: check it shows the same code, then press **Allow**.
 4. Press **New project** or **Open a project**, or open a folder of your own. Then write to your Coder.
 
@@ -27,7 +27,7 @@ A project opens in its own container on your compute device, over SSH, with Micr
 - What it makes for a FlowFoundry project, or brings from your Assets, goes into the project's `resources` folder as a new file. In a folder of your own it asks first.
 - A file that holds keys or passwords, such as `.env`, is read only if you allow it, each time.
 - In a folder you have not trusted, it reads nothing.
-- **Permissions**, at the top, lists what you allowed or denied, here and on your platform. Change how long an answer lasts, or take it back.
+- **Permissions**, at the top, lists what you allowed or denied, here and on FlowFoundry. Change how long an answer lasts, or take it back.
 
 ## In the conversation
 
@@ -38,7 +38,7 @@ A project opens in its own container on your compute device, over SSH, with Micr
 
 ## Where your code goes
 
-The files your Coder opens for a question are sent, by way of your FlowFoundry platform, to the AI model of your own tier: a model on your own device, or a cloud one. The panel tells you which before the first time.
+The files your Coder opens for a question are sent, by way of your FlowFoundry, to the AI model of your own tier: a model on your own device, or a cloud one. The panel tells you which before the first time.
 
 ## Commands
 
@@ -46,6 +46,6 @@ The files your Coder opens for a question are sent, by way of your FlowFoundry p
 - **FlowFoundry: New project**
 - **FlowFoundry: Open a project**
 - **FlowFoundry: New conversation**
-- **FlowFoundry: Choose your platform**
+- **FlowFoundry: Choose your FlowFoundry address**
 - **FlowFoundry: Open this conversation in FlowFoundry**
 - **FlowFoundry: Forget this editor's connection**

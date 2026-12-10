@@ -1,0 +1,91 @@
+"use strict";
+const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
+window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note }) => {
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, level = "normal", said = "", does = "";
+  const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
+
+  const ask = (what, body, signal) => new Promise((ok, no) => {
+    const id = `v${++last}`;
+    out.set(id, ok);
+    if (signal) signal.addEventListener("abort", () => { if (out.delete(id)) no(new DOMException("stopped", "AbortError")); }, { once: true });
+    tell("voice", { id, what, body });
+  });
+  const base64 = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+  const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok({ ok: false, json: {} }), ms))]).catch(() => ({ ok: false, json: {} }));
+  function words(text) { said = text; draw(); }
+
+  const hooks = {
+    onStatus: (s, why) => {
+      if (why) note(why);
+      const on = s !== "off" && s !== "refused", was = document.body.classList.contains("talking");
+      document.body.classList.toggle("talking", on);
+      if (on && !undraw) undraw = window.FlowFoundryVoice.drawLines($("lines"), engine, { person: "", agent: "its", noise: "faint", quiet: "faint" });
+      if (!on && undraw) { undraw(); undraw = null; }
+      if (on !== was) { tell("voice-on", { on, again: changed }); if (!on) { later = ""; changed = false; said = ""; } }
+      if (s !== "listening") said = "";
+      draw();
+    },
+    onHeard: () => {}, onKept: () => {}, onSpokenCost: () => {},
+    onSend: (text) => { if (busy()) later = text; else send(text); },
+    onInterrupt: (run_id, heard) => { changed = true; void within(ask("interrupted", { run_id, heard }), 20000); },
+    onInterjection: (run_id, heard) => { mine(heard); void within(ask("interjected", { run_id, heard }), 20000).then((r) => { if (!r.ok && engine) engine.releaseHold(run_id); }); },
+    onSentenceFailed: (_run, why) => words(`Could not be spoken: ${why}`),
+    onHeardFailed: (why) => words(`Could not be heard: ${why}`),
+    listen: async (wav) => {
+      const r = await ask("listen", { audio_b64: await base64(wav) });
+      if (!r.ok) throw new Error(r.why || "FlowFoundry did not answer");
+      return { text: String(r.json.text || ""), heard: !!r.json.heard };
+    },
+    finished: async (text) => { const r = await within(ask("turn-done", { text }), 4000); return r.ok && typeof r.json.done === "boolean" ? r.json.done : null; },
+    spokenOver: async (text, heard) => { const r = await within(ask("spoken-over", { text, heard }), 5000); return r.ok && ["stop", "keep", "nothing"].includes(r.json.word) ? r.json.word : null; },
+    speak: async (text, signal, as) => {
+      const r = await ask("speak", { text, ...(as || {}) }, signal);
+      if (!r.ok || !r.bytes) return new Response(JSON.stringify({ detail: r.why || "FlowFoundry did not answer" }), { status: r.ok ? 502 : Math.min(599, Math.max(400, r.status || 502)) });
+      return new Response(r.bytes, { headers: { "Content-Type": r.kind || "audio/mpeg", "X-Charged-Micro": r.micro || "0", "X-Model": r.model || "" } });
+    },
+    agentName: () => about.name,
+  };
+
+  const load = () => (loaded = loaded || new Promise((ok, no) => {
+    const s = document.createElement("script");
+    s.nonce = nonceOf; s.src = `${mediaOf}voice/voice.js`; s.onload = ok; s.onerror = () => { loaded = null; no(new Error("The voice could not be opened here.")); };
+    document.head.append(s);
+  }));
+
+  function draw() {
+    const s = engine ? engine.state : "off", tag = $("talk-tag"), doing = $("talk-doing");
+    tag.replaceChildren(el("b", "", about.name.toUpperCase()), ...(about.role ? [el("span", "", `(${about.role})`)] : []));
+    doing.replaceChildren(el("span", said ? "warn" : "", said || (s === "thinking" && does) || WORDS[s] || ""));
+  }
+
+  async function start() {
+    try { await load(); } catch (e) { note(e.message); return; }
+    if (!engine) engine = new window.FlowFoundryVoice.VoiceConversation(hooks, `${mediaOf}voice/`);
+    engine.setQuietLevel(window.FlowFoundryVoice.QUIET_LEVELS.find((q) => q.id === level).db);
+    await engine.start();
+  }
+  const stop = () => (engine && engine.isOn ? engine.stop() : Promise.resolve());
+
+  $("mic").prepend(icon("voice", 16)); named($("mic"), "Voice conversation"); $("mic").onclick = () => void start();
+  $("talk-end").onclick = () => void stop();
+  for (const [id, label] of [["quiet", "Quiet room"], ["normal", "Normal room"], ["noisy", "Noisy room"], ["loud", "Very noisy room"]]) { const o = el("option", "", label); o.value = id; $("talk-level").append(o); }
+  $("talk-level").value = level;
+  $("talk-level").onchange = () => { level = $("talk-level").value; if (engine) engine.setQuietLevel(window.FlowFoundryVoice.QUIET_LEVELS.find((q) => q.id === level).db); };
+
+  return {
+    start, stop, draw,
+    get on() { return !!engine && engine.isOn; },
+    answered(m) { const ok = out.get(m.id); out.delete(m.id); if (ok) ok({ json: {}, ...m }); },
+    turn(m) {
+      if (!engine || !engine.isOn) return;
+      if (m.kind === "run_started") engine.runStarted(m.run);
+      else if (m.kind === "content") engine.feed(m.run, m.text);
+      else if (m.kind === "content_snapshot") engine.feed(m.run, m.text, true);
+      else if (m.kind === "message_complete") { if (m.verdict) engine.verdict(m.run, m.verdict, m.spoken); if (m.dropped) changed = true; if (m.dropped === "changed" && m.again) later = m.again; }
+      else if (m.kind === "aside") void engine.aside(m.run, m.text);
+      else if (m.kind === "run_done") engine.flush(m.run);
+    },
+    doing(text) { does = text; draw(); },
+    idle() { does = ""; if (later) { const t = later; later = ""; send(t); } },
+  };
+};

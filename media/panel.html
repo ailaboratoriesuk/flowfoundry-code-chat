@@ -1,19 +1,22 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{source}}; media-src {{source}}; style-src {{source}}; script-src 'nonce-{{nonce}}'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{source}}; media-src {{source}}; style-src {{source}}; script-src 'nonce-{{nonce}}' 'wasm-unsafe-eval' {{voice}}; connect-src {{voice}}">
 <link rel="stylesheet" href="{{media}}/panel.css"></head>
 <body class="empty off">
 <div id="top"><button id="at" type="button"><span class="dot" id="at-dot"></span><span id="at-name"></span></button>
 <button class="icon" id="site" type="button" hidden></button><button class="icon" id="devices" type="button"><span class="count" id="devices-n" hidden></span></button><button class="icon" id="sharing" type="button"><span class="count" id="sharing-n" hidden></span></button><button class="icon" id="support" type="button"><span class="count" id="support-n" hidden></span></button><button class="icon" id="permissions" type="button"><span class="count" id="count" hidden></span></button><button class="icon" id="talks" type="button"><span class="count" id="waits" hidden></span></button><button class="icon" id="new" type="button"></button><button class="icon" id="open" type="button"></button></div>
+<div id="says" role="alert"></div>
 <div id="log" role="log" aria-live="polite"><div class="said" id="now" role="status" hidden></div></div>
 <div id="start"><img src="{{media}}/flowfoundry.png" alt=""><h1 id="start-title"></h1><p id="start-words"></p><button class="main" id="connect" type="button">Connect</button>
-<div id="begin" hidden><button class="main" data-begin="trust" type="button" hidden>Trust this folder</button><button class="main" data-begin="make" type="button">New project</button><button class="other" data-begin="project" type="button">Open a project</button><button class="other" data-begin="folder" type="button">Open a folder</button></div></div>
+<div id="begin" hidden><button class="main" data-begin="trust" type="button" hidden>Trust this folder</button><button class="main" data-begin="make" type="button">New project</button><button class="other" data-begin="project" type="button">Open a project</button></div></div>
 <div id="foot"><div id="box"><div id="quotes" hidden></div><textarea id="in" rows="1" placeholder="Ask your Coder…" aria-label="Ask your Coder"></textarea>
-<div id="row"><button class="icon" id="more" type="button"></button><button class="pill" id="pick" type="button"><span id="here-icon"></span><span id="here"></span></button><span class="pill" id="front" hidden><span id="front-icon"></span><span id="front-name"></span></span><button id="go" type="button"></button></div></div></div>
+<div id="row"><button class="icon" id="more" type="button"></button><button class="pill" id="pick" type="button"><span id="here-icon"></span><span id="here"></span></button><span class="pill" id="front" hidden><span id="front-icon"></span><span id="front-name"></span></span><button class="icon" id="mic" type="button" hidden></button><button id="go" type="button"></button></div></div></div>
+<div id="talk"><div id="round"><div id="glass"><div id="talk-tag"></div><div id="lines" aria-hidden="true"></div><div id="talk-doing" role="status"></div></div></div>
+<div id="talk-foot"><select id="talk-level" aria-label="How quiet your room is"></select><button class="other" id="talk-end" type="button">End</button></div></div>
 <div class="sheet" id="menu" role="menu" hidden></div>
 <div class="sheet" id="grants" role="dialog" aria-label="Permissions" hidden><header><span>Permissions</span><button class="icon" id="grants-close" type="button"></button></header><section id="grants-list"></section></div>
 <div class="sheet" id="list" role="dialog" aria-label="Conversations" hidden><header><span>Conversations</span><button class="icon" id="list-close" type="button"></button></header><section id="list-rows"></section></div>
 <div class="sheet wide" id="around" role="dialog" hidden><header><span id="around-title"></span><button class="icon" id="around-close" type="button"></button></header><nav id="around-tabs" hidden></nav><section id="around-rows"></section></div>
 <div id="tip" role="tooltip" hidden></div>
-<script nonce="{{nonce}}" src="{{media}}/icons.js"></script><script nonce="{{nonce}}" src="{{media}}/panel.js"></script>
+<script nonce="{{nonce}}" src="{{media}}/icons.js"></script><script nonce="{{nonce}}" src="{{media}}/talk.js"></script><script nonce="{{nonce}}" src="{{media}}/panel.js"></script>
 </body></html>

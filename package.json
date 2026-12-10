@@ -2,7 +2,7 @@
   "name": "flowfoundry-code-chat",
   "displayName": "FlowFoundry",
   "description": "Your own Coder from FlowFoundry, beside your code: it works on the project or folder you have open, every change yours to approve, and makes new projects with an address of their own.",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "publisher": "AILaboratories",
   "license": "SEE LICENSE IN LICENSE.txt",
   "icon": "media/flowfoundry.png",
@@ -23,14 +23,14 @@
       { "command": "flowfoundry.newConversation", "title": "New conversation", "category": "FlowFoundry" },
       { "command": "flowfoundry.openInPlatform", "title": "Open this conversation in FlowFoundry", "category": "FlowFoundry" },
       { "command": "flowfoundry.forget", "title": "Forget this editor's connection", "category": "FlowFoundry" },
-      { "command": "flowfoundry.choosePlatform", "title": "Choose your platform", "category": "FlowFoundry" },
+      { "command": "flowfoundry.choosePlatform", "title": "Choose your FlowFoundry address", "category": "FlowFoundry" },
       { "command": "flowfoundry.newProject", "title": "New project", "category": "FlowFoundry" },
       { "command": "flowfoundry.openProject", "title": "Open a project", "category": "FlowFoundry" }
     ],
     "configuration": {
       "title": "FlowFoundry",
       "properties": {
-        "flowfoundry.platform": { "type": "string", "default": "https://flowfoundry.ai", "description": "Your FlowFoundry platform's address, the one you sign in at. Change it in the FlowFoundry panel (Platform: Change). In FlowFoundry Code it is known already." }
+        "flowfoundry.platform": { "type": "string", "default": "https://flowfoundry.ai", "description": "Your FlowFoundry address, the one you sign in at. Change it in the FlowFoundry panel (Platform: Change). In FlowFoundry Code it is known already." }
       }
     }
   }

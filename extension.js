@@ -229,7 +229,7 @@ class Talk {
       if (!this.chat.coder) {
         const got = await this.chat.who(c, H);
         if (got === null) { if (await this.chat.connection()) this.post({ type: "note", icon: "warn", text: `${bare(c.origin)} is not answering just now. Try again in a moment.` }); return; }
-        if (!got) { this.post({ type: "note", text: "Your platform has no Coder for you." }); return; }
+        if (!got) { this.post({ type: "note", text: "FlowFoundry has no Coder for you." }); return; }
       }
       await this.chat.tellWhere(c, H);
       const sent = await json(`${c.origin}/x/${c.slug}/chat`, { method: "POST", headers: H, body: JSON.stringify({ message: text, agent_id: this.chat.coder, thread_id: this.thread || undefined, client_type: "code", ...(quotes.length ? { quotes } : {}), ...(card ? { question_answers: card } : {}), question_card: true, editor: this.chat.editor(this.window) }) });
@@ -241,7 +241,7 @@ class Talk {
       this.run = sent.body.run_id || "";
       await this.stream(c, H, sent.body.since);
     } catch (e) {
-      this.post({ type: "note", text: `Your platform could not be reached: ${e.message}` });
+      this.post({ type: "note", text: `FlowFoundry could not be reached: ${e.message}` });
     } finally {
       this.busy = false;
       this.run = "";
@@ -275,17 +275,18 @@ class Talk {
               let f;
               try { f = JSON.parse(data); } catch { continue; }
               if (f.cursor) { cursor = f.cursor; moved = true; }
-              if (f.type === "editor_order") { void this.order(c, H, f).catch((e) => this.post({ type: "note", text: `Your platform could not be answered: ${e.message}` })); continue; }
+              if (f.type === "editor_order") { void this.order(c, H, f).catch((e) => this.post({ type: "note", text: `FlowFoundry could not be answered: ${e.message}` })); continue; }
               if (f.type === "editor_order_over") { if (f.editor_id === this.window) { this.withdraw(); } continue; }
               if (f.type === "approval_request") { void this.asked(c, H, f).catch(() => {}); continue; }
               if (f.type === "approval_decided") { this.decided(f); continue; }
+              if (this.chat.talk === this) this.chat.hears(f);
               if (read(f)) { try { await reader.cancel(); } catch {  } return; }
             }
           }
         }
       } catch {  }
       missed = moved ? 1 : missed + 1;
-      if (missed === 3) this.post({ type: "note", text: "Your platform is not answering just now. Waiting for it…" });
+      if (missed === 3) this.post({ type: "note", text: "FlowFoundry is not answering just now. Waiting for it…" });
       await new Promise((ok) => setTimeout(ok, 1000 * Math.min(missed, 5)));
     }
     this.post({ type: "note", text: "The Coder's answer could not be followed to its end. Open the conversation in FlowFoundry." });
@@ -323,15 +324,13 @@ class Chat {
   }
 
   async pick() {
-    const desk = vscode.env.uiKind === vscode.UIKind.Desktop, items = [{ label: "$(add) New project", description: "a name and a template: an app of yours, with its own address", does: "make" }, { label: "$(repo) Open a project", description: "one of yours on FlowFoundry", does: "project" },
-      ...(desk ? [{ label: "$(folder-opened) Open a folder", description: "on this computer", does: "folder" }] : [])];
+    const items = [{ label: "$(add) New project", description: "a name and a template: an app of yours, with its own address", does: "make" }, { label: "$(repo) Open a project", description: "one of yours on FlowFoundry", does: "project" }];
     const got = await vscode.window.showQuickPick(items, { title: this.place().name ? `Your Coder works on ${this.place().name}` : "What does your Coder work on?" });
     if (got) await this.begin(got.does);
   }
 
   async begin(what) {
     if (what === "trust") { await vscode.commands.executeCommand("workbench.trust.manage"); return; }
-    if (what === "folder") { await vscode.commands.executeCommand("workbench.action.files.openFolder"); return; }
     if (E.FF_CODE_HOME === "1") { await vscode.commands.executeCommand(what === "make" ? "flowfoundry.new" : "flowfoundry.open"); return; }
     const c = await this.connection();
     if (!c) { await this.connect(); return; }
@@ -511,7 +510,7 @@ class Chat {
   async say() {
     const c = await this.connection(), p = this.place(), at = p.open ? this.front(this.root()) : null;
     if (this.view) this.view.webview.options = panelMay(this.root());
-    this.tell({ type: "state", connected: !!c, platform: c ? c.origin : platform(), asking: !!this.asking, open: p.open, why: p.why, name: p.name, its: p.its, folders: vscode.env.uiKind === vscode.UIKind.Desktop, site: this.site(), front: at ? at.rel + (at.text ? `:${at.from}${at.to > at.from ? `-${at.to}` : ""}` : "") : "" });
+    this.tell({ type: "state", connected: !!c, platform: c ? c.origin : platform(), asking: !!this.asking, open: p.open, why: p.why, name: p.name, its: p.its, hears: vscode.env.uiKind === vscode.UIKind.Web, site: this.site(), front: at ? at.rel + (at.text ? `:${at.from}${at.to > at.from ? `-${at.to}` : ""}` : "") : "" });
   }
 
   resolveWebviewView(view) {
@@ -519,7 +518,7 @@ class Chat {
     view.webview.options = panelMay(this.root());
     view.webview.html = page(view.webview);
     const card = (m) => this.talks.map((t) => t.cards.get(m.id)).find(Boolean);
-    const does = { send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
+    const does = { voice: (m) => this.voiced(m), "voice-on": (m) => this.talks_aloud(!!m.on, !!m.again), send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
       connect: () => this.connect(), change: () => this.choose(), pick: () => this.pick(), begin: (m) => this.begin(String(m.what || "")), new: () => this.fresh(), talks: () => this.list(), go: (m) => this.go(String(m.id || "")),
       site: () => { const at = this.site(); if (at) return vscode.env.openExternal(vscode.Uri.parse(at)); }, file: (m) => this.look(String(m.path || "")),
       around: (m) => this.around(String(m.what)), "around-do": (m) => this.around(String(m.what), String(m.act), m.body && typeof m.body === "object" ? m.body : {}), "around-open": async (m) => { const c = await this.connection(); if (c && /^\/open-code\//.test(m.at)) await vscode.env.openExternal(vscode.Uri.parse(c.origin + m.at)); },
@@ -533,6 +532,39 @@ class Chat {
     view.webview.onDidReceiveMessage((m) => { if (m && Object.hasOwn(does, m.type)) void Promise.resolve(does[m.type](m)).catch((e) => this.post({ type: "note", icon: "warn", text: e.message })); });
   }
 
+  async voiced(m) {
+    const c = await this.connection(), back = (b) => this.tell({ type: "voiced", id: String(m.id || ""), ...b });
+    if (!c || !VOICE.has(m.what)) { back({ ok: false, status: 400, why: "This editor is not connected." }); return; }
+    try {
+      const r = await fetch(`${c.origin}/x/${c.slug}/voice/${m.what}`, { method: "POST", headers: { Authorization: `Bearer ${c.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...(m.body && typeof m.body === "object" ? m.body : {}), agent_id: this.coder || "coder", thread_id: this.talk.thread || "" }) });
+      if (r.status === 401) { back({ ok: false, status: 401, why: "This editor is not connected any more." }); await this.ended(); return; }
+      const kind = r.headers.get("content-type") || "";
+      if (r.ok && !kind.includes("json")) { back({ ok: true, status: r.status, kind, micro: r.headers.get("x-charged-micro") || "", model: r.headers.get("x-model") || "", bytes: new Uint8Array(await r.arrayBuffer()) }); return; }
+      const said = await r.json().catch(() => ({}));
+      back({ ok: r.ok, status: r.status, json: said, why: r.ok ? "" : typeof said.detail === "string" ? said.detail : String(said.error || "FlowFoundry did not take it. Try again in a moment.") });
+      await this.again(said);
+    } catch (e) { back({ ok: false, status: 502, why: `FlowFoundry could not be reached: ${e.message}` }); }
+  }
+
+  async talks_aloud(on, again) {
+    this.aloud = on;
+    const t = this.talk;
+    if (on || !again || !t.thread) return;
+    for (const until = Date.now() + 30_000; t.busy && Date.now() < until;) await new Promise((ok) => setTimeout(ok, 500));
+    if (this.talk !== t || t.busy || this.aloud) return;
+    t.kept = [];
+    t.shown = new Set();
+    this.tell({ type: "shown", talk: t.key, kept: [] });
+    await t.said();
+  }
+
+  hears(f) {
+    if (!this.aloud || !ALOUD.has(f.type)) return;
+    if (f.type === "run_done" && ["paused", "held"].includes(String(f.status || ""))) return;
+    this.tell({ type: "turn", kind: f.type, run: String(f.run_id || ""), text: String((f.type === "aside" ? f.text : f.content) || ""), verdict: ["deliver", "cancel", "changed"].includes(f.verdict) ? f.verdict : "", spoken: f.spoken === true, dropped: String(f.dropped || ""), again: String(f.interjection || "") });
+  }
+
   async look(rel) {
     const f = this.root(), full = f ? path.resolve(f.uri.fsPath, rel) : "";
     if (f && full.startsWith(f.uri.fsPath + path.sep)) await vscode.commands.executeCommand("vscode.open", f.uri.with({ path: vscode.Uri.file(full).path }));
@@ -544,8 +576,8 @@ class Chat {
     let asked;
     try {
       asked = await json(`${origin}/api/connect-codes`, { method: "POST", body: JSON.stringify({ label: vscode.env.appName === "Visual Studio Code" ? "VS Code" : "FlowFoundry Code" }) });
-    } catch (e) { await over("warn", `${bare(origin)} could not be reached: ${e.message}. Check it is your platform, or change it above.`); return; }
-    if (!asked.ok) { await over("warn", `${bare(origin)} did not give a code (${asked.status}): ${String(asked.body.error || asked.body.detail || "try again in a moment, or change the platform above if yours is another")}`); return; }
+    } catch (e) { await over("warn", `${bare(origin)} could not be reached: ${e.message}. Check the address above, or change it.`); return; }
+    if (!asked.ok) { await over("warn", `${bare(origin)} did not give a code (${asked.status}): ${String(asked.body.error || asked.body.detail || "try again in a moment, or change the address above if yours is another")}`); return; }
     const { code, poll, link, every = 2, lasts = 600 } = asked.body;
     this.post({ type: "connecting", code, link: `${origin}${link}` });
     void vscode.env.openExternal(vscode.Uri.parse(`${origin}${link}`));
@@ -563,7 +595,7 @@ class Chat {
         void this.hello();
         return;
       }
-      if (this.asking === mine) await over("denied", st === "declined" ? "Declined on your platform: nothing was given to this editor." : "The code was not allowed in time. Press Connect again.");
+      if (this.asking === mine) await over("denied", st === "declined" ? "Declined on FlowFoundry: nothing was given to this editor." : "The code was not allowed in time. Press Connect again.");
       return;
     }
     if (this.asking === mine) await over("wait", "The code was not allowed in time. Press Connect again.");
@@ -576,11 +608,11 @@ class Chat {
       ...seen.map((o) => ({ label: bare(o), description: "used before", origin: o })),
       ...(now !== HOME && !seen.includes(HOME) ? [{ label: bare(HOME), origin: HOME }] : []),
       { label: "Another address…", origin: "" }];
-    const pick = await vscode.window.showQuickPick(items, { title: "Your FlowFoundry platform", placeHolder: "Which platform does this editor talk to?" });
+    const pick = await vscode.window.showQuickPick(items, { title: "Your FlowFoundry address", placeHolder: "Which FlowFoundry does this editor talk to?" });
     if (!pick) return;
     let origin = pick.origin;
     if (!origin) {
-      const typed = await vscode.window.showInputBox({ title: "Your FlowFoundry platform", prompt: "Its web address, the one you sign in at", value: "https://",
+      const typed = await vscode.window.showInputBox({ title: "Your FlowFoundry address", prompt: "The web address you sign in at", value: "https://",
         placeHolder: "https://your-platform.example", validateInput: (v) => (addressOf(v) ? null : "A web address starting https://, such as https://flowfoundry.ai") });
       origin = addressOf(typed);
       if (!origin) return;
@@ -597,7 +629,7 @@ class Chat {
       this.talk = new Talk(this);
       this.talks = [this.talk];
       await this.show(this.talk);
-      this.post({ type: "note", text: `This editor's connection to ${bare(c.origin)} is forgotten here. End it on that platform's Signed-in devices page if you no longer need it.` });
+      this.post({ type: "note", text: `This editor's connection to ${bare(c.origin)} is forgotten here. End it on its Signed-in devices page if you no longer need it.` });
     }
     await vscode.workspace.getConfiguration("flowfoundry").update("platform", origin, vscode.ConfigurationTarget.Global);
     await this.context.globalState.update("flowfoundry.platforms", [...new Set([origin, now, ...seen])].slice(0, 8));
@@ -711,10 +743,12 @@ function pretty(v) {
   return x === undefined || x === null ? "" : (typeof x === "string" ? x : JSON.stringify(x, null, 2)).slice(0, 6000);
 }
 
+const VOICE = new Set(["listen", "speak", "turn-done", "spoken-over", "interrupted", "interjected"]), ALOUD = new Set(["run_started", "content", "content_snapshot", "message_complete", "aside", "run_done"]);
 const panelMay = (f) => ({ enableScripts: true, localResourceRoots: [vscode.Uri.file(MEDIA), ...(f ? [vscode.Uri.joinPath(f.uri, "resources")] : [])] });
 
 function page(webview) {
   const nonce = crypto.randomBytes(16).toString("hex"), said = { source: webview.cspSource, nonce, media: String(webview.asWebviewUri(vscode.Uri.file(MEDIA))) };
+  said.voice = `https://*.vscode-cdn.net${new URL(said.media).pathname}/voice/`;
   return fs.readFileSync(path.join(MEDIA, "panel.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => said[k]);
 }
 

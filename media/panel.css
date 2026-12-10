@@ -110,7 +110,8 @@ body.debug .step{cursor:pointer}body.debug .step:hover .what{color:var(--vscode-
 .card.over{opacity:.62}
 .main,.other{padding:4px 12px;border-radius:5px}
 
-.main,#go{background:linear-gradient(to bottom left,#00140b,#00301c 30%,#00552a 62%,#1f9412);color:#fff}.main:hover,#go:hover{filter:brightness(1.25)}
+.main,#go{background:#363636;color:#fff}.main:hover,#go:hover{background:#404040}
+:is(.vscode-light,.vscode-high-contrast-light) :is(.main,#go){background:#dedede;color:#1f1f1f}:is(.vscode-light,.vscode-high-contrast-light) :is(.main,#go):hover{background:#d0d0d0}
 .other{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}.other:hover{background:var(--vscode-button-secondaryHoverBackground)}
 select{height:26px;padding:0 4px;border:1px solid var(--vscode-dropdown-border,var(--line));border-radius:5px;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground)}
 .diff{border:1px solid var(--line);border-radius:5px;background:var(--vscode-editor-background);font-family:var(--code);font-size:.92em;overflow:auto;max-height:260px}
@@ -195,3 +196,25 @@ body.off #foot{display:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:0s!important}}
 @media (max-width:260px){.grant{flex-wrap:wrap}.grant>div{flex-basis:100%}}
+
+#talk{display:none;flex:1;min-height:0;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:14px}
+body.talking #talk{display:flex}body.talking #foot,body.talking #start{display:none}
+
+body.talking #log{display:flex;flex:0 1 auto;max-height:55%}body.talking #log>*{display:none}body.talking #log>.said:has(>.card:not(.over)),body.talking #log>.said:has(>.ask:not(.over)){display:block}
+body.talking #log:not(:has(>.said>.card:not(.over),>.said>.ask:not(.over))){display:none}
+#round{aspect-ratio:1;width:min(88%,62vh,420px);padding:1.3%;border-radius:50%;background:conic-gradient(from 210deg,#fbfbfc,#c4c8cd 12%,#70757b 30%,#aeb3b9 45%,#f1f2f4 58%,#8a8f95 76%,#d7dade 90%,#fbfbfc);box-shadow:0 28px 60px -14px rgba(0,0,0,.6),0 2px 4px rgba(0,0,0,.35),inset 0 1.5px 1px rgba(255,255,255,.95),inset 0 -2px 3px rgba(0,0,0,.45)}
+#glass{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;border-radius:50%;background:radial-gradient(120% 80% at 28% 12%,rgba(255,255,255,.09),rgba(255,255,255,.02) 38%,transparent 60%),#07090d;color:#c9ced6;box-shadow:0 0 0 1.5px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.06),inset 0 6px 14px rgba(0,0,0,.9),inset 0 0 44px rgba(0,0,0,.85)}
+#talk-tag,#talk-doing{display:flex;justify-content:center;gap:5px;width:74%;min-height:48px;text-align:center;font-size:.86em}
+#talk-tag{align-items:flex-end;padding-bottom:8px}#talk-tag b{letter-spacing:.05em;color:#f1f3f6}#talk-tag span{opacity:.75}
+#talk-doing{align-items:flex-start;padding-top:8px}#talk-doing .warn{color:#e2b340}
+#lines{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:112px;flex:none;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.35) 18%,#000 36%,#000 64%,rgba(0,0,0,.35) 82%,transparent);mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.35) 18%,#000 36%,#000 64%,rgba(0,0,0,.35) 82%,transparent)}
+#lines span{flex:none;border-radius:2px}#lines .its{background:#38bdf8}#lines .faint{background:rgba(201,206,214,.4)}
+#talk-foot{display:flex;align-items:center;gap:8px}
+#mic{margin-left:auto}#mic:not([hidden])+#go{margin-left:2px}
+
+#says{flex:none;display:flex;flex-direction:column;padding:0 10px}
+#says>div{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .22s ease,margin .22s ease}
+#says>.in{grid-template-rows:1fr;opacity:1;margin-top:8px}
+#says p{min-height:0;margin:0;overflow:hidden;border-radius:8px;background:var(--bubble);overflow-wrap:anywhere}
+#says span{display:block;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+@media (prefers-reduced-motion:reduce){#says>div{transition:none}}
