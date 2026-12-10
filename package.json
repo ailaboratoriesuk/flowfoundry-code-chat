@@ -2,7 +2,7 @@
   "name": "flowfoundry-code-chat",
   "displayName": "FlowFoundry",
   "description": "Your own Coder from FlowFoundry, beside your code: it works on the folder you have open, every change yours to approve, or on your projects on FlowFoundry.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "publisher": "AILaboratories",
   "license": "SEE LICENSE IN LICENSE.txt",
   "icon": "media/flowfoundry.png",
