@@ -16,7 +16,7 @@ Your own **Coder** from [FlowFoundry](https://flowfoundry.ai), in a chat panel b
 1. Open the **FlowFoundry** panel in the secondary side bar, on the right. If it is closed, run **FlowFoundry: Focus on Coder View** from the Command Palette.
 2. The address at the top is the FlowFoundry you sign in at. If yours is another, press it and pick yours, or type its address.
 3. Press **Connect**. Your browser opens your FlowFoundry page: check it shows the same code, then press **Allow**.
-4. Press **New project** or **Open a project**, or open a folder of your own. Then write to your Coder.
+4. Open a folder, or one of your FlowFoundry projects (**FlowFoundry: Open a project** or **FlowFoundry: New project** in the Command Palette). Then write to your Coder: it works on what is open.
 
 A project opens in its own container on your compute device, over SSH, with Microsoft's extension Remote - SSH. Only your computer's public key is sent, never the private one.
 

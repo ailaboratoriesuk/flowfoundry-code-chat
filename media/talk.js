@@ -1,7 +1,7 @@
 "use strict";
 const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
-window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note }) => {
-  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, level = "normal", said = "", does = "";
+window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, by }) => {
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "";
   const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
   const ask = (what, body, signal) => new Promise((ok, no) => {
@@ -14,15 +14,20 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note })
   const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(() => ok({ ok: false, json: {} }), ms))]).catch(() => ({ ok: false, json: {} }));
   function words(text) { said = text; draw(); }
 
+  const mic = window.FlowFoundryMicrophone({ tell, playing: () => !!engine && (engine.state === "speaking" || engine.meter().agent > 0), says: words, over: (why) => { void stop(); if (why) note(why); } });
+
   const hooks = {
+    get microphone() { return by() === "computer" ? mic.open : undefined; },
     onStatus: (s, why) => {
       if (why) note(why);
       const on = s !== "off" && s !== "refused", was = document.body.classList.contains("talking");
       document.body.classList.toggle("talking", on);
       if (on && !undraw) undraw = window.FlowFoundryVoice.drawLines($("lines"), engine, { person: "", agent: "its", noise: "faint", quiet: "faint" });
       if (!on && undraw) { undraw(); undraw = null; }
+      if (!on) mic.close();
       if (on !== was) { tell("voice-on", { on, again: changed }); if (!on) { later = ""; changed = false; said = ""; } }
       if (s !== "listening") said = "";
+      else if (!told && !mic.echo && by() === "computer") { told = true; said = "Speak when I have finished: this computer cannot tell my voice from yours."; }
       draw();
     },
     onHeard: () => {}, onKept: () => {}, onSpokenCost: () => {},
@@ -53,7 +58,8 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note })
   }));
 
   function draw() {
-    const s = engine ? engine.state : "off", tag = $("talk-tag"), doing = $("talk-doing");
+    const s = engine ? engine.state : "off"; named($("mic"), s === "off" || s === "refused" ? "Voice conversation" : "End the voice conversation");
+    const tag = $("talk-tag"), doing = $("talk-doing");
     tag.replaceChildren(el("b", "", about.name.toUpperCase()), ...(about.role ? [el("span", "", `(${about.role})`)] : []));
     doing.replaceChildren(el("span", said ? "warn" : "", said || (s === "thinking" && does) || WORDS[s] || ""));
   }
@@ -66,15 +72,16 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note })
   }
   const stop = () => (engine && engine.isOn ? engine.stop() : Promise.resolve());
 
-  $("mic").prepend(icon("voice", 16)); named($("mic"), "Voice conversation"); $("mic").onclick = () => void start();
-  $("talk-end").onclick = () => void stop();
-  for (const [id, label] of [["quiet", "Quiet room"], ["normal", "Normal room"], ["noisy", "Noisy room"], ["loud", "Very noisy room"]]) { const o = el("option", "", label); o.value = id; $("talk-level").append(o); }
-  $("talk-level").value = level;
-  $("talk-level").onchange = () => { level = $("talk-level").value; if (engine) engine.setQuietLevel(window.FlowFoundryVoice.QUIET_LEVELS.find((q) => q.id === level).db); };
+  const ROOMS = [["quiet", "Quiet room"], ["normal", "Normal room"], ["noisy", "Noisy room"], ["loud", "Very noisy room"]];
+  $("mic").prepend(icon("talk", 18)); $("mic").onclick = () => void (engine && engine.isOn ? stop() : start());
 
+  draw();
   return {
     start, stop, draw,
+    get quiet() { return ROOMS.find((r) => r[0] === level)[1]; },
+    louder() { level = ROOMS[(ROOMS.findIndex((r) => r[0] === level) + 1) % ROOMS.length][0]; if (engine) engine.setQuietLevel(window.FlowFoundryVoice.QUIET_LEVELS.find((q) => q.id === level).db); },
     get on() { return !!engine && engine.isOn; },
+    took: (m) => mic.took(m),
     answered(m) { const ok = out.get(m.id); out.delete(m.id); if (ok) ok({ json: {}, ...m }); },
     turn(m) {
       if (!engine || !engine.isOn) return;

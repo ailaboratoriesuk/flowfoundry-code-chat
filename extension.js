@@ -2,7 +2,7 @@
 const vscode = require("vscode");
 const crypto = require("node:crypto"), fs = require("node:fs"), path = require("node:path");
 const { Local, holdsKeys, setsGoing, shellOf } = require("./local.js");
-const remote = require("./remote.js"), diff = require("./diff.js");
+const remote = require("./remote.js"), diff = require("./diff.js"), { Ear } = require("./ear.js");
 
 const KEY = "flowfoundry.connection";
 const E = process.env;
@@ -305,6 +305,7 @@ class Chat {
     this.rows = [];
     this.talk = new Talk(this, context.workspaceState.get("flowfoundry.thread") || "");
     this.talks = [this.talk];
+    this.ear = new Ear(vscode.commands, (m) => { if (!this.view) return false; this.tell(m); return true; });
   }
 
   root() {
@@ -510,7 +511,7 @@ class Chat {
   async say() {
     const c = await this.connection(), p = this.place(), at = p.open ? this.front(this.root()) : null;
     if (this.view) this.view.webview.options = panelMay(this.root());
-    this.tell({ type: "state", connected: !!c, platform: c ? c.origin : platform(), asking: !!this.asking, open: p.open, why: p.why, name: p.name, its: p.its, hears: vscode.env.uiKind === vscode.UIKind.Web, site: this.site(), front: at ? at.rel + (at.text ? `:${at.from}${at.to > at.from ? `-${at.to}` : ""}` : "") : "" });
+    this.tell({ type: "state", connected: !!c, platform: c ? c.origin : platform(), asking: !!this.asking, open: p.open, why: p.why, name: p.name, its: p.its, desk: vscode.env.uiKind === vscode.UIKind.Desktop, hears: vscode.env.uiKind === vscode.UIKind.Web ? "panel" : this.ear.there ? "computer" : "", site: this.site(), front: at ? at.rel + (at.text ? `:${at.from}${at.to > at.from ? `-${at.to}` : ""}` : "") : "" });
   }
 
   resolveWebviewView(view) {
@@ -518,7 +519,7 @@ class Chat {
     view.webview.options = panelMay(this.root());
     view.webview.html = page(view.webview);
     const card = (m) => this.talks.map((t) => t.cards.get(m.id)).find(Boolean);
-    const does = { voice: (m) => this.voiced(m), "voice-on": (m) => this.talks_aloud(!!m.on, !!m.again), send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
+    const does = { mic: (m) => this.ear.turn(!!m.on), voice: (m) => this.voiced(m), "voice-on": (m) => this.talks_aloud(!!m.on, !!m.again), send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
       connect: () => this.connect(), change: () => this.choose(), pick: () => this.pick(), begin: (m) => this.begin(String(m.what || "")), new: () => this.fresh(), talks: () => this.list(), go: (m) => this.go(String(m.id || "")),
       site: () => { const at = this.site(); if (at) return vscode.env.openExternal(vscode.Uri.parse(at)); }, file: (m) => this.look(String(m.path || "")),
       around: (m) => this.around(String(m.what)), "around-do": (m) => this.around(String(m.what), String(m.act), m.body && typeof m.body === "object" ? m.body : {}), "around-open": async (m) => { const c = await this.connection(); if (c && /^\/open-code\//.test(m.at)) await vscode.env.openExternal(vscode.Uri.parse(c.origin + m.at)); },
@@ -527,7 +528,7 @@ class Chat {
       ready: () => this.say().then(() => this.hello()).then(() => this.talk.said()).then(() => this.talk.waiting()).then(() => this.list()).then(() => this.count()) };
     clearInterval(this.counting);
     this.counting = setInterval(() => void this.count(), 30_000);
-    view.onDidDispose(() => clearInterval(this.counting));
+    view.onDidDispose(() => { clearInterval(this.counting); if (this.view === view) this.view = null; void this.ear.turn(false); });
     view.onDidChangeVisibility(() => void this.count());
     view.webview.onDidReceiveMessage((m) => { if (m && Object.hasOwn(does, m.type)) void Promise.resolve(does[m.type](m)).catch((e) => this.post({ type: "note", icon: "warn", text: e.message })); });
   }
@@ -766,7 +767,9 @@ function activate(context) {
   const front = (ed) => { if (ed) chat.file = ed; clearTimeout(soon); soon = setTimeout(() => void chat.say(), 200); };
   const side = (scheme) => ({ provideTextDocumentContent: (uri) => chat.texts.get(`${scheme}:${uri.query}`) ?? "" });
   chat.file = vscode.window.activeTextEditor || null;
+  if (vscode.env.uiKind === vscode.UIKind.Desktop) void chat.ear.look().then((there) => { if (there) void chat.say(); });
   context.subscriptions.push(
+    chat.ear.register(), { dispose: () => void chat.ear.turn(false) },
     vscode.window.onDidChangeActiveTextEditor(front),
     vscode.window.onDidChangeTextEditorSelection((e) => front(e.textEditor)),
     vscode.workspace.onDidChangeWorkspaceFolders(() => void chat.say().then(() => chat.list())),

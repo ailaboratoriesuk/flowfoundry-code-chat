@@ -7,7 +7,7 @@ button,textarea,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:1px}
-svg{display:block;pointer-events:none;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+svg{display:block;pointer-events:none;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;color:var(--soft)}
 .icon:hover,.icon[aria-expanded=true]{background:var(--hover);color:var(--vscode-foreground)}
 .count{position:absolute;top:0;right:0;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:#059669;color:#fff;font-size:9px;line-height:14px;font-weight:600;text-align:center}
@@ -110,8 +110,8 @@ body.debug .step{cursor:pointer}body.debug .step:hover .what{color:var(--vscode-
 .card.over{opacity:.62}
 .main,.other{padding:4px 12px;border-radius:5px}
 
-.main,#go{background:#363636;color:#fff}.main:hover,#go:hover{background:#404040}
-:is(.vscode-light,.vscode-high-contrast-light) :is(.main,#go){background:#dedede;color:#1f1f1f}:is(.vscode-light,.vscode-high-contrast-light) :is(.main,#go):hover{background:#d0d0d0}
+.main{background:#363636;color:#fff}.main:hover{background:#404040}
+:is(.vscode-light,.vscode-high-contrast-light) .main{background:#dedede;color:#1f1f1f}:is(.vscode-light,.vscode-high-contrast-light) .main:hover{background:#d0d0d0}
 .other{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}.other:hover{background:var(--vscode-button-secondaryHoverBackground)}
 select{height:26px;padding:0 4px;border:1px solid var(--vscode-dropdown-border,var(--line));border-radius:5px;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground)}
 .diff{border:1px solid var(--line);border-radius:5px;background:var(--vscode-editor-background);font-family:var(--code);font-size:.92em;overflow:auto;max-height:260px}
@@ -130,14 +130,18 @@ body.empty #start,body.off #start{display:flex}body.empty #log{display:none}body
 #foot{padding:6px 10px 10px}
 #box{border:1px solid var(--vscode-input-border,var(--line));border-radius:12px;background:var(--vscode-input-background)}
 #box:focus-within{border-color:var(--vscode-focusBorder)}
-textarea{display:block;width:100%;min-height:40px;max-height:220px;padding:10px 12px 4px;border:0;outline:0;resize:none;background:none;color:var(--vscode-input-foreground)}
+
+#line{display:flex;align-items:flex-end;gap:2px;padding:0 5px}#line .icon{flex:none;margin-bottom:6px}
+textarea{display:block;flex:1;min-width:0;min-height:40px;max-height:220px;padding:11px 4px 9px;border:0;outline:0;resize:none;background:none;color:var(--vscode-input-foreground)}
 textarea:focus-visible{outline:0}
 textarea::placeholder{color:var(--vscode-input-placeholderForeground)}
-#row{display:flex;align-items:center;gap:2px;padding:2px 5px 5px}
+#row{display:flex;align-items:center;gap:2px;padding:0 5px 5px}#row:not(:has(>:not([hidden]))){display:none}
 .pill{display:inline-flex;align-items:center;gap:5px;min-width:0;height:24px;padding:0 8px;border-radius:12px;color:var(--soft);font-size:.92em}
 button.pill:hover{background:var(--hover);color:var(--vscode-foreground)}
 .pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pill>span:first-child:has(svg){flex:none}
-#go{margin-left:auto;width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+#go:disabled{opacity:.5;background:none}#go.halts{color:var(--red)}
+
+#permissions>svg{transform:scale(1.178);stroke-width:1.7}
 body.off #foot{display:none}
 
 .sheet{position:fixed;z-index:20;border:1px solid var(--line);border-radius:9px;background:var(--vscode-menu-background,var(--vscode-editorWidget-background));color:var(--vscode-menu-foreground,inherit);box-shadow:0 6px 22px var(--vscode-widget-shadow,#0006)}
@@ -209,8 +213,7 @@ body.talking #log:not(:has(>.said>.card:not(.over),>.said>.ask:not(.over))){disp
 #talk-doing{align-items:flex-start;padding-top:8px}#talk-doing .warn{color:#e2b340}
 #lines{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:112px;flex:none;overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.35) 18%,#000 36%,#000 64%,rgba(0,0,0,.35) 82%,transparent);mask-image:linear-gradient(to right,transparent,rgba(0,0,0,.35) 18%,#000 36%,#000 64%,rgba(0,0,0,.35) 82%,transparent)}
 #lines span{flex:none;border-radius:2px}#lines .its{background:#38bdf8}#lines .faint{background:rgba(201,206,214,.4)}
-#talk-foot{display:flex;align-items:center;gap:8px}
-#mic{margin-left:auto}#mic:not([hidden])+#go{margin-left:2px}
+body.talking #mic{color:var(--vscode-foreground);background:var(--hover)}
 
 #says{flex:none;display:flex;flex-direction:column;padding:0 10px}
 #says>div{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .22s ease,margin .22s ease}

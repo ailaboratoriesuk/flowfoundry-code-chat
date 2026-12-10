@@ -2,7 +2,7 @@
 (() => {
   const vs = acquireVsCodeApi(), $ = (id) => document.getElementById(id), tell = (type, more) => vs.postMessage({ type, ...more });
   const log = $("log"), input = $("in"), go = $("go");
-  let connected = false, going = false, debug = false, live = null, steps = null, grants = { here: [], kept: [] }, works = false, hears = false, talks = [], talk = "", said_at = 0, about = { name: "Coder", role: "", side: null, how: "", super: false };
+  let connected = false, going = false, debug = false, live = null, steps = null, grants = { here: [], kept: [] }, works = false, hears = "", talks = [], talk = "", said_at = 0, about = { name: "Coder", role: "", side: null, how: "", super: false };
   const rows = new Map(), cards = new Map(), stood = new Map();
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -450,21 +450,22 @@
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") sheet("", null, false); });
 
   const MENU = [["plus", "New conversation", "new"], ["bug", "Tools debugging", "debug"], ["shield", "Permissions", "permissions"], ["notes", "Notes", "@notes"], ["agenda", "Agenda", "@agenda"], ["policies", "Policies", "@policies"], ["second", "Second Thought", "@menu"],
-    ["tracing", "Agent Tracing", "@tracing"], ["watching", "What it is watching for", "@watching"], ["memory", "Agent Memory", "@memory"], ["voice", "Voice conversation", "voice"], ["autopilot", "AI Autopilot", "@menu"], ["works", "While it works", "@menu"], ["assets", "Assets storage", "@menu"]];
+    ["tracing", "Agent Tracing", "@tracing"], ["watching", "What it is watching for", "@watching"], ["memory", "Agent Memory", "@memory"], ["voice", "Voice conversation", "voice"], ["talk", "", "quiet"], ["autopilot", "AI Autopilot", "@menu"], ["works", "While it works", "@menu"], ["assets", "Assets storage", "@menu"]];
   function drawMenu() {
     const box = $("menu"); box.replaceChildren();
     for (let [i, words, does] of MENU) {
       if (does === "debug" && !about.super) continue;
+      if (does === "quiet") { if (!hears) continue; words = `Quiet level: ${talking.quiet}`; }
       if (does === "voice" && !hears) does = "@menu";
       const b = el("button"); b.type = "button"; b.append(icon(i, 16), does === "debug" && debug ? "Hide tools debugging" : words); if (does === "debug" && debug) b.className = "on";
       if (does[0] === "@") { b.append(icon("open", 12)); b.title = ""; named(b, `${words}, in FlowFoundry`); }
-      b.onclick = () => { sheet("", null, false); if (does === "debug") { debugging(!debug); drawMenu(); } else if (does === "permissions") sheet("grants", null, true); else if (does === "voice") void talking.start(); else if (does[0] === "@") tell("open", { at: does.slice(1) }); else tell(does); };
+      b.onclick = () => { sheet("", null, false); if (does === "debug") { debugging(!debug); drawMenu(); } else if (does === "permissions") sheet("grants", null, true); else if (does === "voice") void talking.start(); else if (does === "quiet") { talking.louder(); drawMenu(); sheet("menu", null, true); } else if (does[0] === "@") tell("open", { at: does.slice(1) }); else tell(does); };
       box.append(b);
     }
   }
 
   function size() { input.style.height = "auto"; input.style.height = `${Math.min(220, input.scrollHeight)}px`; }
-  function state() { go.replaceChildren(icon(going ? "stop" : "send", 15)); named(go, going ? "Stop" : "Send"); go.disabled = !going && !input.value.trim(); }
+  function state() { go.replaceChildren(icon(going ? "stop" : "send", 18)); go.classList.toggle("halts", going); named(go, going ? "Stop" : "Send"); go.disabled = !going && !input.value.trim(); }
   function send() { const t = input.value; if (!works || going || !t.trim()) return; input.value = ""; size(); closeAsked(); tell("send", { text: t, quotes: sentQuotes() }); quotes = []; drawQuotes(); begun(); }
   function begun() { if (!going) { going = true; rest(); drawNow(); feet(); } state(); }
   input.oninput = () => { size(); state(); };
@@ -475,9 +476,9 @@
   $("pick").onclick = () => tell("pick");
   for (const b of document.querySelectorAll("[data-begin]")) b.onclick = () => tell("begin", { what: b.dataset.begin });
   for (const [id, i, words, does, n] of [["site", "see", "See it", () => tell("site"), 17], ["devices", "devices", "Devices", () => openAround("devices"), 17], ["sharing", "sharing", "Sharing", () => openAround("sharing"), 16], ["support", "support", "Support", () => openAround("support"), 17], ["around-close", "close", "Close", () => sheet("", null, false), 15], ["permissions", "permissions", "Permissions", () => sheet("grants", null, $("grants").hidden), 18], ["talks", "talks", "Conversations", () => sheet("list", null, $("list").hidden), 17], ["list-close", "close", "Close", () => sheet("", null, false), 15], ["new", "plus", "New conversation", () => tell("new"), 18], ["open", "open", "Open in FlowFoundry", () => tell("open"), 16],
-    ["more", "menu", "Chat actions", () => { drawMenu(); sheet("menu", null, $("menu").hidden); }, 17], ["grants-close", "close", "Close", () => sheet("", null, false), 15]]) { const b = $(id); b.prepend(icon(i, n)); named(b, words); b.onclick = does; }
+    ["more", "menu", "Chat actions", () => { drawMenu(); sheet("menu", null, $("menu").hidden); }, 18], ["grants-close", "close", "Close", () => sheet("", null, false), 15]]) { const b = $(id); b.prepend(icon(i, n)); named(b, words); b.onclick = does; }
 
-  const talking = window.CoderTalk({ $, el, icon, named, tell, about, busy: () => going, note: speak,
+  const talking = window.CoderTalk({ $, el, icon, named, tell, about, busy: () => going, note: speak, by: () => hears,
     send: (text) => { closeAsked(); tell("send", { text }); begun(); }, mine: (text) => grow(() => mine({ text, starts: false })) });
 
   function take(m) {
@@ -485,13 +486,14 @@
       connected = m.connected; works = connected && m.open; document.body.classList.toggle("off", !works);
       $("at-name").textContent = m.platform.replace(/^https?:\/\//, ""); $("at-dot").className = connected ? "dot on" : "dot"; named($("at"), `${connected ? "Connected to" : "Not connected:"} ${m.platform.replace(/^https?:\/\//, "")}. Change the address`);
       $("here-icon").replaceChildren(icon("folder", 14)); $("here").textContent = m.name; named($("pick"), `Your Coder works on ${m.name}. Press for another project`);
+      $("pick").hidden = !!m.desk;
       $("front").hidden = !m.front; $("front-name").textContent = m.front || ""; $("front-icon").replaceChildren(icon("file", 13)); named($("front"), `Your Coder sees what is in front of you: ${m.front}`);
       for (const id of ["permissions", "new", "open", "talks"]) $(id).hidden = !works; for (const id of Object.keys(AROUND)) $(id).hidden = !connected;
-      hears = !!m.hears; $("mic").hidden = !works || !hears; if (!works) void talking.stop();
+      hears = m.hears || ""; $("mic").hidden = !works || !hears; if (!works) void talking.stop();
       $("site").hidden = !m.site; if (m.site) named($("site"), `See it at ${m.site.replace(/^https?:\/\//, "")}`);
-      $("start-title").textContent = works ? "What shall we work on?" : connected ? (m.why === "trust" ? "Do you trust this folder?" : "Open a project") : "Your Coder, in your editor"; $("connect").hidden = connected; $("begin").hidden = !connected || works;
+      $("start-title").textContent = works ? "What shall we work on?" : connected ? (m.why === "trust" ? "Do you trust this folder?" : m.desk ? "Nothing is open" : "Open a project") : "Your Coder, in your editor"; $("connect").hidden = connected; $("begin").hidden = !connected || works || (m.desk && m.why !== "trust");
       for (const b of document.querySelectorAll("[data-begin]")) b.hidden = m.why === "trust" ? b.dataset.begin !== "trust" : b.dataset.begin === "trust";
-      if (!m.asking) $("start-words").textContent = works ? `Ask about ${m.name}, or have something made or changed in it. You approve every change.` : connected ? (m.why === "trust" ? "Your Coder reads and changes nothing in a folder you have not trusted." : `Your Coder works on what you have open here. Start a project from a template, or open one of yours.`)
+      if (!m.asking) $("start-words").textContent = works ? `Ask about ${m.name}, or have something made or changed in it. You approve every change.` : connected ? (m.why === "trust" ? "Your Coder reads and changes nothing in a folder you have not trusted." : m.desk ? "Your Coder works on what you have open here: a folder of yours, or one of your FlowFoundry projects." : "Your Coder works on what you have open here. Start a project from a template, or open one of yours.")
         : "Connect this editor to your FlowFoundry. You allow it on your own page, signed in there.";
       state();
     } else if (m.type === "about") {
@@ -504,6 +506,7 @@
     else if (m.type === "around") tookAround(m);
     else if (m.type === "shown") { void talking.stop(); showTalk(m); }
     else if (m.type === "voiced") talking.answered(m);
+    else if (m.type === "mic" || m.type === "heard") talking.took(m);
     else if (m.type === "turn") talking.turn(m);
     else if (m.type === "made") grow(() => madeHere(m));
     else if (m.type === "mine") { grow(() => mine(m)); if (!m.at) down(); }
