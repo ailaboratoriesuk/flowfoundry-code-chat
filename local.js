@@ -1,7 +1,7 @@
 "use strict";
 const fs = require("node:fs"), fsp = require("node:fs/promises"), path = require("node:path"), crypto = require("node:crypto"), { spawn, execFile } = require("node:child_process");
 
-const MOST = 1024 * 1024, LISTED = 400, FOUND = 80, LOOKED = 5000, KEPT = 400_000;
+const MOST = 1024 * 1024, LISTED = 400, FOUND = 80, LOOKED = 5000, KEPT = 400_000, BROUGHT = 2 * 1024 ** 3;
 const SKIPS = new Set([".git", "node_modules", "dist", "build", ".next", ".nuxt", ".output", "target", "out", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".gradle", ".idea", "bin", "obj", "coverage", ".turbo", ".cache"]);
 const sha = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 
@@ -44,6 +44,7 @@ class Local {
       if (o.do === "find") return await this.find(o);
       if (o.do === "write") return await this.write(o);
       if (o.do === "terminal") return await this.terminal(o);
+      if (o.do === "bring") return await this.bring(o);
       return { error: "this editor does not know how to do that: its FlowFoundry extension is an older one" };
     } catch (e) {
       return { error: e.code === "EACCES" || e.code === "EPERM" ? `this computer does not let the editor at ${o.path || "that"}` : e.message };
@@ -136,6 +137,27 @@ class Local {
     if (now !== (st ? was.text : null)) return { error: `${rel} changed while the person looked at it, so nothing was written`, next: "`read` it again, then make the change on what it holds now" };
     if (!(await this.ui.save(full, after))) { await fsp.mkdir(path.dirname(full), { recursive: true }); await fsp.writeFile(full, (was.bom ? "\uFEFF" : "") + (was.crlf ? after.replace(/\r?\n/g, "\r\n") : after), "utf8"); }
     return { ok: true, new: !st };
+  }
+
+  async bring(o) {
+    if (!/^https:\/\//.test(String(o.url || ""))) throw new Error("that is no link of the platform's");
+    const asked = String(o.path || "").split("/").pop().replace(/[\0-\x1f<>:"|?*\\]/g, "_") || "file", dot = asked.lastIndexOf("."), [stem, end] = dot > 0 ? [asked.slice(0, dot), asked.slice(dot)] : [asked, ""];
+    let at = null;
+    for (let n = 1; !at; n++) { const a = await this.at(`resources/${n > 1 ? `${stem}-${n}` : stem}${end}`); if (!(await fsp.lstat(a.full).catch(() => null))) at = a; }
+    if (!(await this.ui.bring({ path: at.rel, bytes: Number(o.bytes) || 0 }))) return { refused: true };
+    const part = `${at.full}.part`, got = await fetch(o.url);
+    if (!got.ok || !got.body) throw new Error(`it could not be fetched (${got.status})`);
+    if (Number(got.headers.get("content-length") || 0) > BROUGHT) throw new Error("it is more than 2 GB, too much to bring here");
+    await fsp.mkdir(path.dirname(at.full), { recursive: true });
+    await this.at(at.rel);
+    let size = 0;
+    const file = await fsp.open(part, "wx");
+    try {
+      for await (const b of got.body) { size += b.length; if (size > BROUGHT) throw new Error("it is more than 2 GB, too much to bring here"); await file.write(b); }
+      await file.close();
+      await fsp.copyFile(part, at.full, fs.constants.COPYFILE_EXCL);
+    } finally { await file.close().catch(() => {}); await fsp.unlink(part).catch(() => {}); }
+    return { path: at.rel, bytes: size };
   }
 
   async terminal(o) {

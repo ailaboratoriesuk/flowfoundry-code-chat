@@ -26,7 +26,27 @@ function makeKey(home = os.homedir()) {
 
 const hostPort = (at) => { const m = /^(?:[a-z]+:\/\/)?([A-Za-z0-9][A-Za-z0-9.-]*):(\d{1,5})\/?$/.exec(String(at || "")); return m ? { host: m[1], port: Number(m[2]) } : null; };
 
-async function open(context, c, { json, note, again }) {
+function words(r) { let b = r.body || {}; try { if (typeof b.error === "string") b = { ...b, ...JSON.parse(b.error) }; } catch {  } return String((b.detail && b.detail.message) || (typeof b.detail === "string" && b.detail) || b.error || "try again in a moment"); }
+
+async function make(context, c, its) {
+  const vscode = require("vscode"), { json, note, again } = its, H = { Authorization: `Bearer ${c.token}` }, at = `${c.origin}/x/${c.slug}/projects`;
+  const name = ((await vscode.window.showInputBox({ title: "New project", prompt: "Its name. You find it on FlowFoundry under Custom apps.", placeHolder: "My shop", validateInput: (v) => (v.trim().length > 80 ? "80 letters at the most" : "") })) || "").trim();
+  if (!name) return;
+  const from = vscode.window.showQuickPick((async () => {
+    const r = await json(`${at}/templates`, { headers: H });
+    if (!r.ok) { if (!(await again(r.body))) note(`The templates could not be read: ${words(r)}`); return []; }
+    const head = (label) => ({ label, kind: vscode.QuickPickItemKind.Separator }), one = (t) => ({ label: t.name, description: t.for, key: t.key }), kinds = [...new Set(r.body.templates.map((t) => t.kind))];
+    return kinds.flatMap((k, i) => [head(k), ...r.body.templates.filter((t) => t.kind === k).map(one), ...(i === 0 && r.body.sets.length ? [head("Pages and backend, wired together"), ...r.body.sets.map(one)] : [])]);
+  })(), { title: `New project: ${name}`, placeHolder: "What is it made from?", matchOnDescription: true, ignoreFocusOut: true });
+  const t = await from;
+  if (!t || !t.key) return;
+  const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${name}…` }, () => json(`${at}/new`, { method: "POST", headers: H, body: JSON.stringify({ name, made: t.key }) }));
+  if (!r.ok) { if (!(await again(r.body))) note(`${name} was not made: ${words(r)}`); return; }
+  await enter(context, c, its, r.body);
+}
+
+async function open(context, c, its) {
+  const { json, note, again } = its;
   const vscode = require("vscode");
   const H = { Authorization: `Bearer ${c.token}` }, at = `${c.origin}/x/${c.slug}/projects`;
   const got = vscode.window.showQuickPick((async () => {
@@ -40,13 +60,18 @@ async function open(context, c, { json, note, again }) {
     if ((r.body.silent || []).length) note(`Your ${r.body.silent.join(" and ")} could not be read just now, so they are not in the list.`);
     return (r.body.projects || []).sort((x, y) => Object.keys(KINDS).indexOf(x.kind) - Object.keys(KINDS).indexOf(y.kind) || x.name.localeCompare(y.name))
       .map((p) => ({ label: `${(KINDS[p.kind] || ["$(repo)"])[0]} ${p.name}`, description: [(KINDS[p.kind] || ["", p.kind])[1], p.device].filter(Boolean).join(", on "), p }));
-  })(), { title: "Your projects on FlowFoundry", placeHolder: "Which one does your Coder work on?", matchOnDescription: true });
+  })(), { title: "Your projects on FlowFoundry", placeHolder: "Which one do you open?", matchOnDescription: true });
   const p = ((await got) || {}).p;
-  if (!p) return;
+  if (p) await enter(context, c, its, p);
+}
+
+async function enter(context, c, { json, note, again }, p) {
+  const vscode = require("vscode"), H = { Authorization: `Bearer ${c.token}` }, at = `${c.origin}/x/${c.slug}/projects`;
+  if (vscode.env.uiKind === vscode.UIKind.Web && p.kind !== "repository") { await vscode.env.openExternal(vscode.Uri.parse(`${c.origin}/open-code/${p.kind === "mcpa" ? "mcpa/" : ""}${encodeURIComponent(p.id)}`)); return; }
   let key = "";
   if (p.kind !== "repository") {
-    if (vscode.env.remoteName || vscode.env.uiKind === vscode.UIKind.Web) {
-      const a = await vscode.window.showInformationMessage(`${p.name} opens by SSH from VS Code on your own computer. This window is ${vscode.env.remoteName ? "on another computer" : "in your browser"}: open a window on your own computer and choose it there, or see its page.`, "Open its page");
+    if (vscode.env.remoteName) {
+      const a = await vscode.window.showInformationMessage(`${p.name} opens by SSH from VS Code on your own computer. This window is on another computer: open a window on your own computer and choose it there, or see its page.`, "Open its page");
       if (a) await vscode.env.openExternal(vscode.Uri.parse(`${c.origin}/${p.kind === "app" ? "app-catalog" : "tools-catalog"}/custom/${encodeURIComponent(p.id)}`));
       return;
     }
@@ -83,4 +108,4 @@ async function open(context, c, { json, note, again }) {
   await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.parse(`vscode-remote://ssh-remote+${encodeURIComponent(host)}${done.folder || "/app"}`), { forceNewWindow: true });
 }
 
-module.exports = { projectOf, open, publicKey, makeKey, hostPort, PLACES };
+module.exports = { projectOf, open, make, publicKey, makeKey, hostPort, PLACES };
