@@ -1,0 +1,36 @@
+{
+  "name": "flowfoundry-code-chat",
+  "displayName": "FlowFoundry",
+  "description": "Your own Coder from FlowFoundry, beside your code: it works on the folder you have open, every change yours to approve, or on your projects on FlowFoundry.",
+  "version": "1.2.1",
+  "publisher": "AILaboratories",
+  "license": "SEE LICENSE IN LICENSE.txt",
+  "icon": "media/flowfoundry.png",
+  "categories": ["AI", "Chat"],
+  "keywords": ["FlowFoundry", "Coder", "agent", "chat", "AI"],
+  "homepage": "https://flowfoundry.ai",
+  "repository": { "type": "git", "url": "https://github.com/ailaboratoriesuk/flowfoundry-code-chat" },
+  "engines": { "vscode": "^1.106.0" },
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "In a folder you have not trusted, your Coder reads and changes nothing. You can still chat with it." }, "virtualWorkspaces": { "supported": "limited", "description": "Your Coder works on folders that are on a disk. You can still chat with it." } },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "viewsContainers": { "secondarySidebar": [{ "id": "flowfoundry-coder", "title": "FlowFoundry", "icon": "media/flowfoundry.svg" }] },
+    "views": { "flowfoundry-coder": [{ "type": "webview", "id": "flowfoundry.chat", "name": "Coder" }] },
+    "commands": [
+      { "command": "flowfoundry.connect", "title": "Connect to your Coder", "category": "FlowFoundry" },
+      { "command": "flowfoundry.newConversation", "title": "New conversation", "category": "FlowFoundry" },
+      { "command": "flowfoundry.openInPlatform", "title": "Open this conversation in FlowFoundry", "category": "FlowFoundry" },
+      { "command": "flowfoundry.forget", "title": "Forget this editor's connection", "category": "FlowFoundry" },
+      { "command": "flowfoundry.choosePlatform", "title": "Choose your platform", "category": "FlowFoundry" },
+      { "command": "flowfoundry.where", "title": "Choose where your Coder works (Local or Remote)", "category": "FlowFoundry" }
+    ],
+    "configuration": {
+      "title": "FlowFoundry",
+      "properties": {
+        "flowfoundry.platform": { "type": "string", "default": "https://flowfoundry.ai", "description": "Your FlowFoundry platform's address, the one you sign in at. Change it in the FlowFoundry panel (Platform: Change). In FlowFoundry Code it is known already." }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to the stores (off: only package it, to see it packs)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes @vscode/vsce@latest package --out flowfoundry-code-chat.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: flowfoundry-code-chat.vsix
+
+  marketplace:
+    needs: package
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes @vscode/vsce@latest publish --oidc --packagePath flowfoundry-code-chat.vsix
+
+  open-vsx:
+    needs: package
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "No OVSX_PAT secret yet: Open VSX skipped, the Marketplace goes on its own."; exit 0; fi
+          npx --yes ovsx@latest create-namespace AILaboratories -p "$OVSX_PAT" || true
+          npx --yes ovsx@latest publish flowfoundry-code-chat.vsix -p "$OVSX_PAT"

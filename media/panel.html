@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{source}}; style-src {{source}}; script-src 'nonce-{{nonce}}'">
+<link rel="stylesheet" href="{{media}}/panel.css"></head>
+<body class="empty off">
+<div id="top"><button id="at" type="button"><span class="dot" id="at-dot"></span><span id="at-name"></span></button>
+<button class="icon" id="permissions" type="button"><span class="count" id="count" hidden></span></button><button class="icon" id="new" type="button"></button><button class="icon" id="open" type="button"></button></div>
+<div id="log" role="log" aria-live="polite"><div class="said" id="now" role="status" hidden></div></div>
+<div id="start"><img src="{{media}}/flowfoundry.png" alt=""><h1 id="start-title"></h1><p id="start-words"></p><button class="main" id="connect" type="button">Connect</button></div>
+<div id="foot"><div id="box"><div id="quotes" hidden></div><textarea id="in" rows="1" placeholder="Ask your Coder…" aria-label="Ask your Coder"></textarea>
+<div id="row"><button class="icon" id="more" type="button"></button><button class="pill" id="pick" type="button"><span id="here-icon"></span><span id="here"></span></button><span class="pill" id="front" hidden><span id="front-icon"></span><span id="front-name"></span></span><button id="go" type="button"></button></div></div></div>
+<div class="sheet" id="menu" role="menu" hidden></div>
+<div class="sheet" id="grants" role="dialog" aria-label="Permissions" hidden><header><span>Permissions</span><button class="icon" id="grants-close" type="button"></button></header><section id="grants-list"></section></div>
+<div id="tip" role="tooltip" hidden></div>
+<script nonce="{{nonce}}" src="{{media}}/icons.js"></script><script nonce="{{nonce}}" src="{{media}}/panel.js"></script>
+</body></html>
