@@ -519,7 +519,7 @@ class Chat {
     view.webview.options = panelMay(this.root());
     view.webview.html = page(view.webview);
     const card = (m) => this.talks.map((t) => t.cards.get(m.id)).find(Boolean);
-    const does = { mic: (m) => this.ear.turn(!!m.on), voice: (m) => this.voiced(m), "voice-on": (m) => this.talks_aloud(!!m.on, !!m.again), send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
+    const does = { "voice-files": (m) => this.voiceFiles(String(m.id || "")), mic: (m) => this.ear.turn(!!m.on), voice: (m) => this.voiced(m), "voice-on": (m) => this.talks_aloud(!!m.on, !!m.again), send: (m) => this.talk.send(String(m.text || ""), m), revert: (m) => this.talk.revert(String(m.id || "")), again: (m) => this.talk.askAgain(String(m.id || "")), stop: () => this.talk.stop(), open: (m) => this.talk.open(String(m.at || "")),
       connect: () => this.connect(), change: () => this.choose(), pick: () => this.pick(), begin: (m) => this.begin(String(m.what || "")), new: () => this.fresh(), talks: () => this.list(), go: (m) => this.go(String(m.id || "")),
       site: () => { const at = this.site(); if (at) return vscode.env.openExternal(vscode.Uri.parse(at)); }, file: (m) => this.look(String(m.path || "")),
       around: (m) => this.around(String(m.what)), "around-do": (m) => this.around(String(m.what), String(m.act), m.body && typeof m.body === "object" ? m.body : {}), "around-open": async (m) => { const c = await this.connection(); if (c && /^\/open-code\//.test(m.at)) await vscode.env.openExternal(vscode.Uri.parse(c.origin + m.at)); },
@@ -546,6 +546,14 @@ class Chat {
       back({ ok: r.ok, status: r.status, json: said, why: r.ok ? "" : typeof said.detail === "string" ? said.detail : String(said.error || "FlowFoundry did not take it. Try again in a moment.") });
       await this.again(said);
     } catch (e) { back({ ok: false, status: 502, why: `FlowFoundry could not be reached: ${e.message}` }); }
+  }
+
+  async voiceFiles(id) {
+    const read = (n) => fs.promises.readFile(path.join(MEDIA, "voice", `${n}.gz`)).then((b) => new Uint8Array(b));
+    try {
+      const [model, worklet, runtime, wasm] = await Promise.all(["silero_vad_v5.onnx", "vad.worklet.bundle.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"].map(read));
+      this.tell({ type: "voiced", id, ok: true, files: { model, worklet, runtime, wasm } });
+    } catch (e) { this.tell({ type: "voiced", id, ok: false, why: `The voice's files are not here: ${e.message}` }); }
   }
 
   async talks_aloud(on, again) {
@@ -744,12 +752,11 @@ function pretty(v) {
   return x === undefined || x === null ? "" : (typeof x === "string" ? x : JSON.stringify(x, null, 2)).slice(0, 6000);
 }
 
-const VOICE = new Set(["listen", "speak", "turn-done", "spoken-over", "interrupted", "interjected"]), ALOUD = new Set(["run_started", "content", "content_snapshot", "message_complete", "aside", "run_done"]);
+const VOICE = new Set(["listen", "speak", "spoken-over", "interrupted"]), ALOUD = new Set(["run_started", "content", "content_snapshot", "message_complete", "run_done"]);
 const panelMay = (f) => ({ enableScripts: true, localResourceRoots: [vscode.Uri.file(MEDIA), ...(f ? [vscode.Uri.joinPath(f.uri, "resources")] : [])] });
 
 function page(webview) {
   const nonce = crypto.randomBytes(16).toString("hex"), said = { source: webview.cspSource, nonce, media: String(webview.asWebviewUri(vscode.Uri.file(MEDIA))) };
-  said.voice = `https://*.vscode-cdn.net${new URL(said.media).pathname}/voice/`;
   return fs.readFileSync(path.join(MEDIA, "panel.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, k) => said[k]);
 }
 

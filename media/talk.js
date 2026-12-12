@@ -1,7 +1,7 @@
 "use strict";
 const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
-window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, by }) => {
-  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "";
+window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) => {
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false;
   const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
   const ask = (what, body, signal) => new Promise((ok, no) => {
@@ -20,8 +20,8 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, b
     get microphone() { return by() === "computer" ? mic.open : undefined; },
     onStatus: (s, why) => {
       if (why) note(why);
-      const on = s !== "off" && s !== "refused", was = document.body.classList.contains("talking");
-      document.body.classList.toggle("talking", on);
+      const on = s !== "off" && s !== "refused", was = up;
+      up = on; opening = false; document.body.classList.toggle("talking", on);
       if (on && !undraw) undraw = window.FlowFoundryVoice.drawLines($("lines"), engine, { person: "", agent: "its", noise: "faint", quiet: "faint" });
       if (!on && undraw) { undraw(); undraw = null; }
       if (!on) mic.close();
@@ -33,7 +33,6 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, b
     onHeard: () => {}, onKept: () => {}, onSpokenCost: () => {},
     onSend: (text) => { if (busy()) later = text; else send(text); },
     onInterrupt: (run_id, heard) => { changed = true; void within(ask("interrupted", { run_id, heard }), 20000); },
-    onInterjection: (run_id, heard) => { mine(heard); void within(ask("interjected", { run_id, heard }), 20000).then((r) => { if (!r.ok && engine) engine.releaseHold(run_id); }); },
     onSentenceFailed: (_run, why) => words(`Could not be spoken: ${why}`),
     onHeardFailed: (why) => words(`Could not be heard: ${why}`),
     listen: async (wav) => {
@@ -41,7 +40,6 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, b
       if (!r.ok) throw new Error(r.why || "FlowFoundry did not answer");
       return { text: String(r.json.text || ""), heard: !!r.json.heard };
     },
-    finished: async (text) => { const r = await within(ask("turn-done", { text }), 4000); return r.ok && typeof r.json.done === "boolean" ? r.json.done : null; },
     spokenOver: async (text, heard) => { const r = await within(ask("spoken-over", { text, heard }), 5000); return r.ok && ["stop", "keep", "nothing"].includes(r.json.word) ? r.json.word : null; },
     speak: async (text, signal, as) => {
       const r = await ask("speak", { text, ...(as || {}) }, signal);
@@ -51,29 +49,40 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, b
     agentName: () => about.name,
   };
 
-  const load = () => (loaded = loaded || new Promise((ok, no) => {
-    const s = document.createElement("script");
-    s.nonce = nonceOf; s.src = `${mediaOf}voice/voice.js`; s.onload = ok; s.onerror = () => { loaded = null; no(new Error("The voice could not be opened here.")); };
-    document.head.append(s);
-  }));
+  const whole = async (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const at = (b) => URL.createObjectURL(new Blob([b], { type: "text/javascript" }));
+  const load = () => (loaded = loaded || (async () => {
+    const script = new Promise((ok, no) => { const s = document.createElement("script"); s.nonce = nonceOf; s.src = `${mediaOf}voice/voice.js`; s.onload = ok; s.onerror = () => no(new Error("The voice could not be opened here.")); document.head.append(s); });
+    const id = `v${++last}`, got = new Promise((ok) => out.set(id, ok));
+    tell("voice-files", { id });
+    const [r] = await Promise.all([got, script]);
+    if (!r.ok || !r.files) throw new Error(r.why || "The voice could not be opened here.");
+    const [model, worklet, runtime, wasm] = await Promise.all(["model", "worklet", "runtime", "wasm"].map((k) => whole(r.files[k])));
+    window.FlowFoundryVoice.model = model;
+    return { worklet: at(worklet), runtime: at(runtime), wasm };
+  })().catch((e) => { loaded = null; throw e; }));
 
   function draw() {
-    const s = engine ? engine.state : "off"; named($("mic"), s === "off" || s === "refused" ? "Voice conversation" : "End the voice conversation");
+    const s = engine ? engine.state : "off"; named($("mic"), !opening && (s === "off" || s === "refused") ? "Voice conversation" : "End the voice conversation");
     const tag = $("talk-tag"), doing = $("talk-doing");
     tag.replaceChildren(el("b", "", about.name.toUpperCase()), ...(about.role ? [el("span", "", `(${about.role})`)] : []));
-    doing.replaceChildren(el("span", said ? "warn" : "", said || (s === "thinking" && does) || WORDS[s] || ""));
+    doing.replaceChildren(el("span", said ? "warn" : "", said || (s === "thinking" && does) || WORDS[s] || (opening ? "Opening the voice" : "")));
   }
 
   async function start() {
-    try { await load(); } catch (e) { note(e.message); return; }
-    if (!engine) engine = new window.FlowFoundryVoice.VoiceConversation(hooks, `${mediaOf}voice/`);
+    if (opening) return;
+    let files;
+    opening = true; document.body.classList.add("talking"); draw();
+    try { files = await load(); } catch (e) { opening = false; document.body.classList.remove("talking"); draw(); note(e.message); return; }
+    if (!opening) return;
+    if (!engine) engine = new window.FlowFoundryVoice.VoiceConversation(hooks, files);
     engine.setQuietLevel(window.FlowFoundryVoice.QUIET_LEVELS.find((q) => q.id === level).db);
     await engine.start();
   }
-  const stop = () => (engine && engine.isOn ? engine.stop() : Promise.resolve());
+  const stop = () => { if (opening && !(engine && engine.isOn)) { opening = false; document.body.classList.remove("talking"); draw(); } return engine && engine.isOn ? engine.stop() : Promise.resolve(); };
 
   const ROOMS = [["quiet", "Quiet room"], ["normal", "Normal room"], ["noisy", "Noisy room"], ["loud", "Very noisy room"]];
-  $("mic").prepend(icon("talk", 18)); $("mic").onclick = () => void (engine && engine.isOn ? stop() : start());
+  $("mic").prepend(icon("talk", 18)); $("mic").onclick = () => void (opening || (engine && engine.isOn) ? stop() : start());
 
   draw();
   return {
@@ -88,8 +97,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, mine, note, b
       if (m.kind === "run_started") engine.runStarted(m.run);
       else if (m.kind === "content") engine.feed(m.run, m.text);
       else if (m.kind === "content_snapshot") engine.feed(m.run, m.text, true);
-      else if (m.kind === "message_complete") { if (m.verdict) engine.verdict(m.run, m.verdict, m.spoken); if (m.dropped) changed = true; if (m.dropped === "changed" && m.again) later = m.again; }
-      else if (m.kind === "aside") void engine.aside(m.run, m.text);
+      else if (m.kind === "message_complete") { if (m.dropped) changed = true; if (m.dropped === "changed" && m.again) later = m.again; }
       else if (m.kind === "run_done") engine.flush(m.run);
     },
     doing(text) { does = text; draw(); },
