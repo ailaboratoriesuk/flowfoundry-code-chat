@@ -1,7 +1,7 @@
 "use strict";
 const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
 window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) => {
-  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false;
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false, stage = "off", since = 0;
   const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
   const ask = (what, body, signal) => new Promise((ok, no) => {
@@ -26,6 +26,8 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
       if (!on && undraw) { undraw(); undraw = null; }
       if (!on) mic.close();
       if (on !== was) { tell("voice-on", { on, again: changed }); if (!on) { later = ""; changed = false; said = ""; } }
+      if (s === "thinking" && stage !== "thinking") since = Date.now();
+      stage = s;
       if (s !== "listening") said = "";
       else if (!told && !mic.echo && by() === "computer") { told = true; said = "Speak when I have finished: this computer cannot tell my voice from yours."; }
       draw();
@@ -62,12 +64,23 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     return { worklet: at(worklet), runtime: at(runtime), wasm };
   })().catch((e) => { loaded = null; throw e; }));
 
+  const voiceWords = (text) => { const t = /^Using /.test(text) ? `${about.name} is working on it` : text; return t.length > 40 ? `${t.slice(0, 39).trimEnd()}…` : t; };
   function draw() {
     const s = engine ? engine.state : "off"; named($("mic"), !opening && (s === "off" || s === "refused") ? "Voice conversation" : "End the voice conversation");
-    const tag = $("talk-tag"), doing = $("talk-doing");
-    tag.replaceChildren(el("b", "", about.name.toUpperCase()), ...(about.role ? [el("span", "", `(${about.role})`)] : []));
-    doing.replaceChildren(el("span", said ? "warn" : "", said || (s === "thinking" && does) || WORDS[s] || (opening ? "Opening the voice" : "")));
+    const tag = $("talk-tag"), doing = $("talk-doing"), name = el("span", "name"), side = about.side;
+    name.append(el("b", "", about.name.toUpperCase()));
+    if (side && side.provider) { const l = el("span", "lane"); l.append(icon(side.provider === "local" ? "device" : "cloud", 20)); name.append(l); }
+    tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []));
+    const working = s === "thinking" && !said;
+    doing.replaceChildren(el("span", said ? "warn" : "", said || (working && voiceWords(does || `${about.name} is thinking`)) || WORDS[s] || (opening ? "Opening the voice" : "")));
+    if (working) {
+      const dots = el("span", "dots"); dots.append(el("i"), el("i"), el("i")); dots.setAttribute("aria-hidden", "true");
+      const clock = el("small", "clock"); clock.setAttribute("aria-hidden", "true");
+      doing.append(dots, clock); tick();
+    }
   }
+  function tick() { const at = $("talk-doing").querySelector(".clock"), n = Math.floor((Date.now() - since) / 1000); if (at) at.textContent = n >= 3 ? `${n}s` : ""; }
+  setInterval(tick, 1000);
 
   async function start() {
     if (opening) return;

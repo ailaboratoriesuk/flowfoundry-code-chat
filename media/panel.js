@@ -449,7 +449,7 @@
   document.addEventListener("mousedown", (ev) => { if (!ev.target.closest(".sheet,#permissions,#more,#talks,#devices,#sharing,#support")) sheet("", null, false); });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") sheet("", null, false); });
 
-  const MENU = [["plus", "New conversation", "new"], ["bug", "Tools debugging", "debug"], ["shield", "Permissions", "permissions"], ["notes", "Notes", "@notes"], ["agenda", "Agenda", "@agenda"], ["policies", "Policies", "@policies"], ["second", "Second Thought", "@menu"],
+  const MENU = [["plus", "New conversation", "new"], ["bug", "Agent Debug", "debug"], ["shield", "Permissions", "permissions"], ["notes", "Notes", "@notes"], ["agenda", "Agenda", "@agenda"], ["policies", "Policies", "@policies"], ["second", "Second Thought", "@menu"],
     ["tracing", "Agent Tracing", "@tracing"], ["watching", "What it is watching for", "@watching"], ["memory", "Agent Memory", "@memory"], ["voice", "Voice conversation", "voice"], ["talk", "", "quiet"], ["autopilot", "AI Autopilot", "@menu"], ["works", "While it works", "@menu"], ["assets", "Assets storage", "@menu"]];
   function drawMenu() {
     const box = $("menu"); box.replaceChildren();
@@ -457,7 +457,7 @@
       if (does === "debug" && !about.super) continue;
       if (does === "quiet") { if (!hears) continue; words = `Quiet level: ${talking.quiet}`; }
       if (does === "voice" && !hears) does = "@menu";
-      const b = el("button"); b.type = "button"; b.append(icon(i, 16), does === "debug" && debug ? "Hide tools debugging" : words); if (does === "debug" && debug) b.className = "on";
+      const b = el("button"); b.type = "button"; b.append(icon(i, 16), does === "debug" && debug ? "Hide Agent Debug" : words); if (does === "debug" && debug) b.className = "on";
       if (does[0] === "@") { b.append(icon("open", 12)); b.title = ""; named(b, `${words}, in FlowFoundry`); }
       b.onclick = () => { sheet("", null, false); if (does === "debug") { debugging(!debug); drawMenu(); } else if (does === "permissions") sheet("grants", null, true); else if (does === "voice") void talking.start(); else if (does === "quiet") { talking.louder(); drawMenu(); sheet("menu", null, true); } else if (does[0] === "@") tell("open", { at: does.slice(1) }); else tell(does); };
       box.append(b);
