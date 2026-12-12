@@ -40,9 +40,9 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
       if (!r.ok) throw new Error(r.why || "FlowFoundry did not answer");
       return { text: String(r.json.text || ""), heard: !!r.json.heard };
     },
-    spokenOver: async (text, heard) => { const r = await within(ask("spoken-over", { text, heard }), 5000); return r.ok && ["stop", "keep", "nothing"].includes(r.json.word) ? r.json.word : null; },
-    speak: async (text, signal, as) => {
-      const r = await ask("speak", { text, ...(as || {}) }, signal);
+    spokenOver: async (text, heard, run_id) => { const r = await within(ask("spoken-over", { text, heard, run_id }), 5000); return r.ok && ["stop", "keep", "nothing"].includes(r.json.word) ? r.json.word : null; },
+    speak: async (text, signal, as, run_id) => {
+      const r = await ask("speak", { text, ...(as || {}), run_id }, signal);
       if (!r.ok || !r.bytes) return new Response(JSON.stringify({ detail: r.why || "FlowFoundry did not answer" }), { status: r.ok ? 502 : Math.min(599, Math.max(400, r.status || 502)) });
       return new Response(r.bytes, { headers: { "Content-Type": r.kind || "audio/mpeg", "X-Charged-Micro": r.micro || "0", "X-Model": r.model || "" } });
     },
