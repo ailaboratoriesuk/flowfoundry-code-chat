@@ -83,6 +83,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
 
   const ROOMS = [["quiet", "Quiet room"], ["normal", "Normal room"], ["noisy", "Noisy room"], ["loud", "Very noisy room"]];
   $("mic").prepend(icon("talk", 18)); $("mic").onclick = () => void (opening || (engine && engine.isOn) ? stop() : start());
+  $("round").onclick = () => { if (engine) engine.tap(); };
 
   draw();
   return {
