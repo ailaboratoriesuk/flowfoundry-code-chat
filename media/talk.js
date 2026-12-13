@@ -1,7 +1,7 @@
 "use strict";
 const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
 window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) => {
-  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false, stage = "off", since = 0, going = false;
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false, stage = "off", since = 0, going = false, shut = false;
   const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
   const ask = (what, body, signal) => new Promise((ok, no) => {
@@ -24,7 +24,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
       up = on; opening = false; document.body.classList.toggle("talking", on);
       if (on && !undraw) undraw = window.FlowFoundryVoice.drawLines($("lines"), engine, { person: "", agent: "its", noise: "faint", quiet: "faint" });
       if (!on && undraw) { undraw(); undraw = null; }
-      if (!on) mic.close();
+      if (!on) { mic.close(); shut = false; }
       if (on !== was) { tell("voice-on", { on, again: changed }); if (!on) { later = ""; changed = false; said = ""; } }
       if (s === "thinking" && stage !== "thinking") since = Date.now();
       stage = s;
@@ -49,6 +49,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
       return new Response(r.bytes, { headers: { "Content-Type": r.kind || "audio/mpeg", "X-Charged-Micro": r.micro || "0", "X-Model": r.model || "" } });
     },
     agentName: () => about.name,
+    onEar: (open) => { shut = !open; draw(); },
   };
 
   const whole = async (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -70,7 +71,8 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     const tag = $("talk-tag"), doing = $("talk-doing"), name = el("span", "name"), side = about.side;
     name.append(el("b", "", about.name.toUpperCase()));
     if (side && side.provider) { const l = el("span", "lane"); l.append(icon(side.provider === "local" ? "device" : "cloud", 20)); name.append(l); }
-    tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []));
+    tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []),
+                        ...(shut && s === "thinking" ? [el("span", "tap", "Tap to talk")] : []));
     const working = (s === "thinking" || (going && s === "speaking")) && !said;
     doing.replaceChildren(el("span", said ? "warn" : "", said || (working && voiceWords(does || `${about.name} is thinking`)) || WORDS[s] || (opening ? "Opening the voice" : "")));
     if (working) {
