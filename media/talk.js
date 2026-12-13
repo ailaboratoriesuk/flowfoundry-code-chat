@@ -71,8 +71,8 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     const tag = $("talk-tag"), doing = $("talk-doing"), name = el("span", "name"), side = about.side;
     name.append(el("b", "", about.name.toUpperCase()));
     if (side && side.provider) { const l = el("span", "lane"); l.append(icon(side.provider === "local" ? "device" : "cloud", 20)); name.append(l); }
-    tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []),
-                        ...(shut && s === "thinking" ? [el("span", "tap", "Tap to talk")] : []));
+    tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []));
+    $("talk-tap").hidden = !(shut && s === "thinking");
     const working = (s === "thinking" || (going && s === "speaking")) && !said;
     if (!said && !working && (opening || s === "starting" || s === "listening" || s === "speaking")) {
       const dots = el("span", "dots still"); dots.append(el("i"), el("i"), el("i")); dots.setAttribute("aria-hidden", "true");
