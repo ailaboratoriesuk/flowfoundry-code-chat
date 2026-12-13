@@ -1,7 +1,7 @@
 "use strict";
 const nonceOf = document.currentScript.nonce, mediaOf = document.currentScript.src.replace(/[^/]*$/, "");
 window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) => {
-  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false, stage = "off", since = 0;
+  let engine = null, undraw = null, loaded = null, last = 0, later = "", changed = false, told = false, level = "normal", said = "", does = "", up = false, opening = false, stage = "off", since = 0, going = false;
   const out = new Map(), WORDS = { starting: "Opening the microphone", listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 
   const ask = (what, body, signal) => new Promise((ok, no) => {
@@ -71,7 +71,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     name.append(el("b", "", about.name.toUpperCase()));
     if (side && side.provider) { const l = el("span", "lane"); l.append(icon(side.provider === "local" ? "device" : "cloud", 20)); name.append(l); }
     tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []));
-    const working = s === "thinking" && !said;
+    const working = (s === "thinking" || (going && s === "speaking")) && !said;
     doing.replaceChildren(el("span", said ? "warn" : "", said || (working && voiceWords(does || `${about.name} is thinking`)) || WORDS[s] || (opening ? "Opening the voice" : "")));
     if (working) {
       const dots = el("span", "dots"); dots.append(el("i"), el("i"), el("i")); dots.setAttribute("aria-hidden", "true");
@@ -108,13 +108,13 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     answered(m) { const ok = out.get(m.id); out.delete(m.id); if (ok) ok({ json: {}, ...m }); },
     turn(m) {
       if (!engine || !engine.isOn) return;
-      if (m.kind === "run_started") engine.runStarted(m.run);
+      if (m.kind === "run_started") { going = true; engine.runStarted(m.run); draw(); }
       else if (m.kind === "content") engine.feed(m.run, m.text);
       else if (m.kind === "content_snapshot") engine.feed(m.run, m.text, true);
       else if (m.kind === "message_complete") { if (m.dropped) changed = true; if (m.dropped === "changed" && m.again) later = m.again; }
-      else if (m.kind === "run_done") engine.flush(m.run);
+      else if (m.kind === "run_done") { going = false; engine.flush(m.run); draw(); }
     },
     doing(text) { does = text; draw(); },
-    idle() { does = ""; if (later) { const t = later; later = ""; send(t); } },
+    idle() { does = ""; going = false; draw(); if (later) { const t = later; later = ""; send(t); } },
   };
 };
