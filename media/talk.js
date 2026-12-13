@@ -74,7 +74,12 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
     tag.replaceChildren(name, ...(about.role ? [el("span", "role", about.role)] : []),
                         ...(shut && s === "thinking" ? [el("span", "tap", "Tap to talk")] : []));
     const working = (s === "thinking" || (going && s === "speaking")) && !said;
-    doing.replaceChildren(el("span", said ? "warn" : "", said || (working && voiceWords(does || `${about.name} is thinking`)) || WORDS[s] || (opening ? "Opening the voice" : "")));
+    if (!said && !working && (opening || s === "starting" || s === "listening" || s === "speaking")) {
+      const dots = el("span", "dots still"); dots.append(el("i"), el("i"), el("i")); dots.setAttribute("aria-hidden", "true");
+      doing.replaceChildren(el("span", "", "\u00a0"), dots);
+      return;
+    }
+    doing.replaceChildren(el("span", said ? "warn" : "", said || (working && voiceWords(does || `${about.name} is thinking`)) || WORDS[s] || ""));
     if (working) {
       const dots = el("span", "dots"); dots.append(el("i"), el("i"), el("i")); dots.setAttribute("aria-hidden", "true");
       const clock = el("small", "clock"); clock.setAttribute("aria-hidden", "true");
