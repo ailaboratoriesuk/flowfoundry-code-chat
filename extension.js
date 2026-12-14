@@ -571,7 +571,7 @@ class Chat {
   hears(f) {
     if (!this.aloud || !ALOUD.has(f.type)) return;
     if (f.type === "run_done" && ["paused", "held"].includes(String(f.status || ""))) return;
-    this.tell({ type: "turn", kind: f.type, run: String(f.run_id || ""), text: String((f.type === "aside" ? f.text : f.content) || ""), verdict: ["deliver", "cancel", "changed"].includes(f.verdict) ? f.verdict : "", spoken: f.spoken === true, dropped: String(f.dropped || ""), again: String(f.interjection || "") });
+    this.tell({ type: "turn", kind: f.type, run: String(f.run_id || ""), text: String((f.type === "aside" ? f.text : f.content) || ""), verdict: ["deliver", "cancel", "changed"].includes(f.verdict) ? f.verdict : "", spoken: f.spoken === true, dropped: String(f.dropped || ""), again: String(f.interjection || ""), answering: f.answering === true });
   }
 
   async look(rel) {
@@ -752,7 +752,7 @@ function pretty(v) {
   return x === undefined || x === null ? "" : (typeof x === "string" ? x : JSON.stringify(x, null, 2)).slice(0, 6000);
 }
 
-const VOICE = new Set(["listen", "speak", "spoken-over", "interrupted"]), ALOUD = new Set(["run_started", "content", "content_snapshot", "message_complete", "run_done"]);
+const VOICE = new Set(["listen", "speak", "spoken-over", "interrupted"]), ALOUD = new Set(["run_started", "content", "content_snapshot", "message_complete", "pass", "run_done"]);
 const panelMay = (f) => ({ enableScripts: true, localResourceRoots: [vscode.Uri.file(MEDIA), ...(f ? [vscode.Uri.joinPath(f.uri, "resources")] : [])] });
 
 function page(webview) {

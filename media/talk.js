@@ -118,6 +118,7 @@ window.CoderTalk = ({ $, el, icon, named, tell, about, busy, send, note, by }) =
       if (m.kind === "run_started") { going = true; engine.runStarted(m.run); draw(); }
       else if (m.kind === "content") engine.feed(m.run, m.text);
       else if (m.kind === "content_snapshot") engine.feed(m.run, m.text, true);
+      else if (m.kind === "pass" && !m.answering) engine.passDone(m.run);
       else if (m.kind === "message_complete") { if (m.dropped) changed = true; if (m.dropped === "changed" && m.again) later = m.again; }
       else if (m.kind === "run_done") { going = false; engine.flush(m.run); draw(); }
     },
